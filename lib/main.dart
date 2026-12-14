@@ -12,6 +12,7 @@ import 'services/sync_op_recorder.dart';
 import 'services/quick_action_service.dart';
 import 'services/reminder_service.dart';
 import 'services/app_lock_service.dart';
+import 'utils/session_token.dart';
 import 'layouts/layout.dart';
 import 'pages/auth_page.dart';
 import 'widgets/app_lock_gate.dart';
@@ -34,13 +35,16 @@ void main() async {
   final appLockService = AppLockService();
   
   quickActionService.initialize();
-  // Re-arm reminder notifications after a reboot or plugin-storage wipe, and
-  // drop reminders whose note was deleted. Reminders are local-only; they are
-  // never part of the sync queue.
-  await reminderService.rescheduleAll();
 
   // Check session persistence
   final token = await auth.getSessionToken();
+
+  // Re-arm reminder notifications after a reboot or plugin-storage wipe, and
+  // drop reminders whose note was deleted. Only the signed-in account's
+  // reminders are scheduled. Reminders are local-only; they are never part of
+  // the sync queue.
+  await reminderService.rescheduleAll(
+      userId: token == null ? null : userIdFromToken(token));
 
   runApp(ServiceProvider(
     db: db,

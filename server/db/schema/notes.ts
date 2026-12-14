@@ -12,4 +12,10 @@ export const notes = sqliteTable('notes', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()).notNull(),
   deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
-}, (t) => [index('notes_user_updated_idx').on(t.userId, t.updatedAt)]);
+  // Server receive time of the last change. Pulls are keyed on this, never on
+  // updatedAt, which is the client's edit time and can be arbitrarily old.
+  changedAt: integer('changed_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()).notNull(),
+}, (t) => [
+  index('notes_user_updated_idx').on(t.userId, t.updatedAt),
+  index('notes_user_changed_idx').on(t.userId, t.changedAt),
+]);

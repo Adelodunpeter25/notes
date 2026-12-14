@@ -49,10 +49,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.minSize = NSSize(width: 800, height: 600)
 
 
-        // 3. Conditional routing based on active session
-        if authService.getSessionToken() != nil,
-           let firstUserRow = database.query(sql: "SELECT id FROM users LIMIT 1;").first,
-           let activeUserId = firstUserRow["id"] as? String {
+        // 3. Conditional routing based on active session. The account comes from
+        //    the session token, not from the users table (which holds every account
+        //    that has signed in on this Mac).
+        if let activeUserId = authService.activeUserId() {
             showMainContent(userId: activeUserId)
         } else {
             showAuthContent()

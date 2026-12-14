@@ -224,6 +224,7 @@ class SyncOpDao extends DatabaseAccessor<AppDatabase> with _$SyncOpDaoMixin {
 
   Future<int> insertOp({
     required String id,
+    required String userId,
     required String opType,
     required String entityType,
     required String entityId,
@@ -232,6 +233,7 @@ class SyncOpDao extends DatabaseAccessor<AppDatabase> with _$SyncOpDaoMixin {
   }) {
     return into(syncOps).insert(SyncOpsCompanion.insert(
       id: id,
+      userId: Value(userId),
       opType: opType,
       entityType: entityType,
       entityId: entityId,
@@ -240,10 +242,21 @@ class SyncOpDao extends DatabaseAccessor<AppDatabase> with _$SyncOpDaoMixin {
     ));
   }
 
-  /// Returns all pending ops ordered by insertion time (updatedAt asc).
-  Future<List<SyncOp>> pullPending() {
-    return (select(syncOps)..orderBy([(t) => OrderingTerm.asc(t.updatedAt)]))
-        .get();
+  /// Returns the pending ops of [userId], oldest first. Ties in `updatedAt`
+  /// (the column has one-second precision) are broken by insertion order, so
+  /// when two edits share a second the later one is the one that is kept.
+  Future<List<SyncOp>> pullPending(String userId) {
+    return customSelect(
+      'SELECT * FROM sync_ops WHERE user_id = ? ORDER BY updated_at ASC, rowid ASC',
+      variables: [Variable.withString(userId)],
+      readsFrom: {syncOps},
+    ).get().then((rows) => rows.map((row) => syncOps.map(row.data)).toList());
+  }
+
+  /// Gives ownerless ops (see the v6 migration) to [userId].
+  Future<void> adoptOrphanedOps(String userId) {
+    return (update(syncOps)..where((t) => t.userId.equals('')))
+        .write(SyncOpsCompanion(userId: Value(userId)));
   }
 
   /// Remove the ops whose ids were acked by the server (processedOpIds).
@@ -252,9 +265,10 @@ class SyncOpDao extends DatabaseAccessor<AppDatabase> with _$SyncOpDaoMixin {
     return (delete(syncOps)..where((t) => t.id.isIn(ids))).go();
   }
 
-  Future<int> countPending() {
+  Future<int> countPending(String userId) {
     return customSelect(
-      'SELECT COUNT(*) AS cnt FROM sync_ops',
+      'SELECT COUNT(*) AS cnt FROM sync_ops WHERE user_id = ?',
+      variables: [Variable.withString(userId)],
       readsFrom: {syncOps},
     ).get().then((rows) => rows.first.read<int>('cnt'));
   }

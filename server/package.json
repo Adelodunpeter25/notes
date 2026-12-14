@@ -9,11 +9,13 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test": "bun test"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.0-beta.v.6",
     "@types/bcryptjs": "^3.0.0",
+    "@types/bun": "^1.4.5",
     "cf": "^1.0.0-beta.24",
     "drizzle-kit": "^0.31.10",
     "vite": "^8.3.5"

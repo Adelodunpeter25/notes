@@ -88,25 +88,26 @@ class NoteService {
   }
 
   Future pinNote(Note note, bool isPinned) async {
-    final updated = note.copyWith(isPinned: isPinned);
+    final updated = note.copyWith(isPinned: isPinned, updatedAt: DateTime.now());
     await noteDao.updateNote(updated);
     await _recorder.notePinned(updated);
   }
 
   Future softDeleteNote(Note note) async {
-    final updated = note.copyWith(deletedAt: Value(DateTime.now()));
+    final now = DateTime.now();
+    final updated = note.copyWith(deletedAt: Value(now), updatedAt: now);
     await noteDao.updateNote(updated);
     await _recorder.noteSoftDeleted(updated);
   }
 
   Future restoreNote(Note note) async {
-    final updated = note.copyWith(deletedAt: const Value(null));
+    final updated = note.copyWith(deletedAt: const Value(null), updatedAt: DateTime.now());
     await noteDao.updateNote(updated);
     await _recorder.noteRestored(updated);
   }
 
   Future moveNoteToFolder(Note note, String? folderId) async {
-    final updated = note.copyWith(folderId: Value(folderId));
+    final updated = note.copyWith(folderId: Value(folderId), updatedAt: DateTime.now());
     await noteDao.updateNote(updated);
     await _recorder.noteMoved(updated);
   }

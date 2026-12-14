@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/database.dart' hide User;
 import '../models/user.dart';
+import '../utils/session_token.dart';
 import 'api_service.dart';
 
 class AuthService {
@@ -80,22 +81,25 @@ class AuthService {
     return prefs.getString(_sessionKey);
   }
 
-  /// Gets the currently logged-in user from the database
+  /// The account the stored session belongs to.
+  ///
+  /// The users table keeps every account that has signed in on this device, so
+  /// "first row" is not the active account. The session token names it.
   Future<User?> getCurrentUser() async {
     final token = await getSessionToken();
     if (token == null) return null;
-    final usersList = await db.select(db.users).get();
-    if (usersList.isNotEmpty) {
-      final u = usersList.first;
-      return User(
-        id: u.id,
-        email: u.email,
-        name: u.username,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
-    }
-    return null;
+    final userId = userIdFromToken(token);
+    if (userId == null) return null;
+    final row = await (db.select(db.users)..where((t) => t.id.equals(userId)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    return User(
+      id: row.id,
+      email: row.email,
+      name: row.username,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
   }
 
   /// Logs out the user

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/database.dart';
 import '../database/daos.dart';
 import '../utils/note.dart';
+import '../utils/sync_time.dart';
 import 'api_service.dart';
 
 /// Thrown by [SyncService.syncData] when the server answers 401: the stored
@@ -43,7 +44,8 @@ class SyncService {
     // 1. Drain pending ops FIFO. Only the newest op per entity matters
     //    (every op carries the full row), so collapse the rest — they are
     //    acked locally once the surviving op is accepted.
-    final pending = await _opDao.pullPending();
+    await _opDao.adoptOrphanedOps(userId);
+    final pending = await _opDao.pullPending(userId);
     final latest = <String, SyncOp>{};
     final superseded = <String>[];
     for (final op in pending) {
@@ -60,7 +62,7 @@ class SyncService {
               'type': op.opType,
               'entityType': op.entityType,
               'entityId': op.entityId,
-              'updatedAt': op.updatedAt.toIso8601String(),
+              'updatedAt': syncTimestamp(op.updatedAt),
               'payload': jsonDecode(op.payload),
             })
         .toList();
@@ -191,7 +193,7 @@ class SyncService {
   }
 
   /// How many local mutations are waiting to be pushed.
-  Future<int> pendingOpCount() => _opDao.countPending();
+  Future<int> pendingOpCount(String userId) => _opDao.countPending(userId);
 
   static DateTime? _parseDate(dynamic value) {
     if (value == null) return null;

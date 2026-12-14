@@ -28,13 +28,14 @@ public final class SearchService: @unchecked Sendable {
           AND (
             n.id IN (SELECT id FROM notes_fts WHERE notes_fts MATCH ?)
             OR n.title LIKE ?
-            OR n.content LIKE ?
           )
         ORDER BY n.isPinned DESC, n.updatedAt DESC;
         """
         
+        // Body text is matched only through the index, which holds plain text.
+        // Matching the raw content would also match the editor's JSON markup.
         let likeTerm = "%\(trimmed)%"
-        let results = database.query(sql: sql, params: [userId, terms, likeTerm, likeTerm])
+        let results = database.query(sql: sql, params: [userId, terms, likeTerm])
         return results.map { row in
             let isPinnedInt = row["isPinned"] as? Int ?? 0
             return DBNote(

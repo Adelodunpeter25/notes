@@ -57,13 +57,16 @@ public struct DBSyncOp: Codable, Sendable {
     public let entityId: String
     public let payload: String
     public let updatedAt: Date
+    /// The account that made the change. Only that account's token may push it.
+    public let userId: String
     
-    public init(id: String, opType: String, entityType: String, entityId: String, payload: String, updatedAt: Date = Date()) {
+    public init(id: String, opType: String, entityType: String, entityId: String, payload: String, updatedAt: Date = Date(), userId: String) {
         self.id = id
         self.opType = opType
         self.entityType = entityType
         self.entityId = entityId
         self.payload = payload
         self.updatedAt = updatedAt
+        self.userId = userId
     }
 }
