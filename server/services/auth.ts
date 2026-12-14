@@ -5,6 +5,7 @@ import { env } from 'cloudflare:workers';
 import { db } from '@db/index';
 import { users } from '@db/schema';
 import type { LoginPayload, SignupPayload, AuthResponse } from '@custom-types/index';
+import { validateSignup } from '@services/validation';
 
 const secretKey = () => new TextEncoder().encode(env.JWT_SECRET);
 
@@ -15,6 +16,9 @@ const signToken = (userId: string) =>
 
 export const authService = {
   async signup(payload: SignupPayload): Promise<AuthResponse> {
+    const problem = validateSignup(payload);
+    if (problem) throw new Error(problem);
+
     const existingUser = await db.query.users.findFirst({
       where: eq(users.email, payload.email),
     });

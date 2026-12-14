@@ -992,6 +992,13 @@ class $SyncOpsTable extends SyncOps with TableInfo<$SyncOpsTable, SyncOp> {
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
       'id', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+      'user_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   static const VerificationMeta _opTypeMeta = const VerificationMeta('opType');
   @override
   late final GeneratedColumn<String> opType = GeneratedColumn<String>(
@@ -1025,7 +1032,7 @@ class $SyncOpsTable extends SyncOps with TableInfo<$SyncOpsTable, SyncOp> {
       defaultValue: currentDateAndTime);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, opType, entityType, entityId, payload, updatedAt];
+      [id, userId, opType, entityType, entityId, payload, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1040,6 +1047,10 @@ class $SyncOpsTable extends SyncOps with TableInfo<$SyncOpsTable, SyncOp> {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
     }
     if (data.containsKey('op_type')) {
       context.handle(_opTypeMeta,
@@ -1082,6 +1093,8 @@ class $SyncOpsTable extends SyncOps with TableInfo<$SyncOpsTable, SyncOp> {
     return SyncOp(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}user_id'])!,
       opType: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}op_type'])!,
       entityType: attachedDatabase.typeMapping
@@ -1103,6 +1116,7 @@ class $SyncOpsTable extends SyncOps with TableInfo<$SyncOpsTable, SyncOp> {
 
 class SyncOp extends DataClass implements Insertable<SyncOp> {
   final String id;
+  final String userId;
   final String opType;
   final String entityType;
   final String entityId;
@@ -1110,6 +1124,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
   final DateTime updatedAt;
   const SyncOp(
       {required this.id,
+      required this.userId,
       required this.opType,
       required this.entityType,
       required this.entityId,
@@ -1119,6 +1134,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
     map['op_type'] = Variable<String>(opType);
     map['entity_type'] = Variable<String>(entityType);
     map['entity_id'] = Variable<String>(entityId);
@@ -1130,6 +1146,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
   SyncOpsCompanion toCompanion(bool nullToAbsent) {
     return SyncOpsCompanion(
       id: Value(id),
+      userId: Value(userId),
       opType: Value(opType),
       entityType: Value(entityType),
       entityId: Value(entityId),
@@ -1143,6 +1160,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SyncOp(
       id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
       opType: serializer.fromJson<String>(json['opType']),
       entityType: serializer.fromJson<String>(json['entityType']),
       entityId: serializer.fromJson<String>(json['entityId']),
@@ -1155,6 +1173,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
       'opType': serializer.toJson<String>(opType),
       'entityType': serializer.toJson<String>(entityType),
       'entityId': serializer.toJson<String>(entityId),
@@ -1165,6 +1184,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
 
   SyncOp copyWith(
           {String? id,
+          String? userId,
           String? opType,
           String? entityType,
           String? entityId,
@@ -1172,6 +1192,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
           DateTime? updatedAt}) =>
       SyncOp(
         id: id ?? this.id,
+        userId: userId ?? this.userId,
         opType: opType ?? this.opType,
         entityType: entityType ?? this.entityType,
         entityId: entityId ?? this.entityId,
@@ -1181,6 +1202,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
   SyncOp copyWithCompanion(SyncOpsCompanion data) {
     return SyncOp(
       id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
       opType: data.opType.present ? data.opType.value : this.opType,
       entityType:
           data.entityType.present ? data.entityType.value : this.entityType,
@@ -1194,6 +1216,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
   String toString() {
     return (StringBuffer('SyncOp(')
           ..write('id: $id, ')
+          ..write('userId: $userId, ')
           ..write('opType: $opType, ')
           ..write('entityType: $entityType, ')
           ..write('entityId: $entityId, ')
@@ -1205,12 +1228,13 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
 
   @override
   int get hashCode =>
-      Object.hash(id, opType, entityType, entityId, payload, updatedAt);
+      Object.hash(id, userId, opType, entityType, entityId, payload, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SyncOp &&
           other.id == this.id &&
+          other.userId == this.userId &&
           other.opType == this.opType &&
           other.entityType == this.entityType &&
           other.entityId == this.entityId &&
@@ -1220,6 +1244,7 @@ class SyncOp extends DataClass implements Insertable<SyncOp> {
 
 class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
   final Value<String> id;
+  final Value<String> userId;
   final Value<String> opType;
   final Value<String> entityType;
   final Value<String> entityId;
@@ -1228,6 +1253,7 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
   final Value<int> rowid;
   const SyncOpsCompanion({
     this.id = const Value.absent(),
+    this.userId = const Value.absent(),
     this.opType = const Value.absent(),
     this.entityType = const Value.absent(),
     this.entityId = const Value.absent(),
@@ -1237,6 +1263,7 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
   });
   SyncOpsCompanion.insert({
     required String id,
+    this.userId = const Value.absent(),
     required String opType,
     required String entityType,
     required String entityId,
@@ -1250,6 +1277,7 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
         payload = Value(payload);
   static Insertable<SyncOp> custom({
     Expression<String>? id,
+    Expression<String>? userId,
     Expression<String>? opType,
     Expression<String>? entityType,
     Expression<String>? entityId,
@@ -1259,6 +1287,7 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
       if (opType != null) 'op_type': opType,
       if (entityType != null) 'entity_type': entityType,
       if (entityId != null) 'entity_id': entityId,
@@ -1270,6 +1299,7 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
 
   SyncOpsCompanion copyWith(
       {Value<String>? id,
+      Value<String>? userId,
       Value<String>? opType,
       Value<String>? entityType,
       Value<String>? entityId,
@@ -1278,6 +1308,7 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
       Value<int>? rowid}) {
     return SyncOpsCompanion(
       id: id ?? this.id,
+      userId: userId ?? this.userId,
       opType: opType ?? this.opType,
       entityType: entityType ?? this.entityType,
       entityId: entityId ?? this.entityId,
@@ -1292,6 +1323,9 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
     }
     if (opType.present) {
       map['op_type'] = Variable<String>(opType.value);
@@ -1318,6 +1352,7 @@ class SyncOpsCompanion extends UpdateCompanion<SyncOp> {
   String toString() {
     return (StringBuffer('SyncOpsCompanion(')
           ..write('id: $id, ')
+          ..write('userId: $userId, ')
           ..write('opType: $opType, ')
           ..write('entityType: $entityType, ')
           ..write('entityId: $entityId, ')
@@ -1842,7 +1877,7 @@ final class $$UsersTableReferences
   static MultiTypedResultKey<$FoldersTable, List<Folder>> _foldersRefsTable(
           _$AppDatabase db) =>
       MultiTypedResultKey.fromTable(db.folders,
-          aliasName: 'users__id__folders__user_id');
+          aliasName: $_aliasNameGenerator(db.users.id, db.folders.userId));
 
   $$FoldersTableProcessedTableManager get foldersRefs {
     final manager = $$FoldersTableTableManager($_db, $_db.folders)
@@ -1856,7 +1891,7 @@ final class $$UsersTableReferences
   static MultiTypedResultKey<$NotesTable, List<Note>> _notesRefsTable(
           _$AppDatabase db) =>
       MultiTypedResultKey.fromTable(db.notes,
-          aliasName: 'users__id__notes__user_id');
+          aliasName: $_aliasNameGenerator(db.users.id, db.notes.userId));
 
   $$NotesTableProcessedTableManager get notesRefs {
     final manager = $$NotesTableTableManager($_db, $_db.notes)
@@ -2128,8 +2163,8 @@ final class $$FoldersTableReferences
     extends BaseReferences<_$AppDatabase, $FoldersTable, Folder> {
   $$FoldersTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static $UsersTable _userIdTable(_$AppDatabase db) =>
-      db.users.createAlias('folders__user_id__users__id');
+  static $UsersTable _userIdTable(_$AppDatabase db) => db.users
+      .createAlias($_aliasNameGenerator(db.folders.userId, db.users.id));
 
   $$UsersTableProcessedTableManager get userId {
     final $_column = $_itemColumn<String>('user_id')!;
@@ -2145,7 +2180,7 @@ final class $$FoldersTableReferences
   static MultiTypedResultKey<$NotesTable, List<Note>> _notesRefsTable(
           _$AppDatabase db) =>
       MultiTypedResultKey.fromTable(db.notes,
-          aliasName: 'folders__id__notes__folder_id');
+          aliasName: $_aliasNameGenerator(db.folders.id, db.notes.folderId));
 
   $$NotesTableProcessedTableManager get notesRefs {
     final manager = $$NotesTableTableManager($_db, $_db.notes)
@@ -2460,8 +2495,8 @@ final class $$NotesTableReferences
     extends BaseReferences<_$AppDatabase, $NotesTable, Note> {
   $$NotesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static $FoldersTable _folderIdTable(_$AppDatabase db) =>
-      db.folders.createAlias('notes__folder_id__folders__id');
+  static $FoldersTable _folderIdTable(_$AppDatabase db) => db.folders
+      .createAlias($_aliasNameGenerator(db.notes.folderId, db.folders.id));
 
   $$FoldersTableProcessedTableManager? get folderId {
     final $_column = $_itemColumn<String>('folder_id');
@@ -2475,7 +2510,7 @@ final class $$NotesTableReferences
   }
 
   static $UsersTable _userIdTable(_$AppDatabase db) =>
-      db.users.createAlias('notes__user_id__users__id');
+      db.users.createAlias($_aliasNameGenerator(db.notes.userId, db.users.id));
 
   $$UsersTableProcessedTableManager get userId {
     final $_column = $_itemColumn<String>('user_id')!;
@@ -2835,6 +2870,7 @@ typedef $$NotesTableProcessedTableManager = ProcessedTableManager<
     PrefetchHooks Function({bool folderId, bool userId})>;
 typedef $$SyncOpsTableCreateCompanionBuilder = SyncOpsCompanion Function({
   required String id,
+  Value<String> userId,
   required String opType,
   required String entityType,
   required String entityId,
@@ -2844,6 +2880,7 @@ typedef $$SyncOpsTableCreateCompanionBuilder = SyncOpsCompanion Function({
 });
 typedef $$SyncOpsTableUpdateCompanionBuilder = SyncOpsCompanion Function({
   Value<String> id,
+  Value<String> userId,
   Value<String> opType,
   Value<String> entityType,
   Value<String> entityId,
@@ -2863,6 +2900,9 @@ class $$SyncOpsTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get opType => $composableBuilder(
       column: $table.opType, builder: (column) => ColumnFilters(column));
@@ -2892,6 +2932,9 @@ class $$SyncOpsTableOrderingComposer
   ColumnOrderings<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get opType => $composableBuilder(
       column: $table.opType, builder: (column) => ColumnOrderings(column));
 
@@ -2919,6 +2962,9 @@ class $$SyncOpsTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
 
   GeneratedColumn<String> get opType =>
       $composableBuilder(column: $table.opType, builder: (column) => column);
@@ -2960,6 +3006,7 @@ class $$SyncOpsTableTableManager extends RootTableManager<
               $$SyncOpsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
             Value<String> id = const Value.absent(),
+            Value<String> userId = const Value.absent(),
             Value<String> opType = const Value.absent(),
             Value<String> entityType = const Value.absent(),
             Value<String> entityId = const Value.absent(),
@@ -2969,6 +3016,7 @@ class $$SyncOpsTableTableManager extends RootTableManager<
           }) =>
               SyncOpsCompanion(
             id: id,
+            userId: userId,
             opType: opType,
             entityType: entityType,
             entityId: entityId,
@@ -2978,6 +3026,7 @@ class $$SyncOpsTableTableManager extends RootTableManager<
           ),
           createCompanionCallback: ({
             required String id,
+            Value<String> userId = const Value.absent(),
             required String opType,
             required String entityType,
             required String entityId,
@@ -2987,6 +3036,7 @@ class $$SyncOpsTableTableManager extends RootTableManager<
           }) =>
               SyncOpsCompanion.insert(
             id: id,
+            userId: userId,
             opType: opType,
             entityType: entityType,
             entityId: entityId,

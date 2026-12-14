@@ -146,14 +146,18 @@ class ReminderService {
   }
 
   /// Startup maintenance: drops reminders whose note is gone and re-schedules
-  /// every future occurrence (covers reboots and cleared plugin storage).
-  Future<void> rescheduleAll() async {
+  /// every future occurrence of [userId]'s reminders (covers reboots and cleared
+  /// plugin storage). Other accounts' reminders stay stored, but their
+  /// notifications are cancelled, so a note from another account never notifies
+  /// while someone else is signed in. Pass null when signed out.
+  Future<void> rescheduleAll({String? userId}) async {
     await initialize();
     await dao.deleteOrphaned();
 
     final now = DateTime.now();
     for (final reminder in await dao.all()) {
       await _cancelNotifications(reminder);
+      if (reminder.userId != userId) continue;
       await _scheduleOccurrences(reminder, from: now);
     }
   }

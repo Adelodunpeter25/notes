@@ -25,7 +25,8 @@ public final class AuthService: @unchecked Sendable {
     /// Registers a new user via the backend server.
     public func registerUser(username: String, email: String, password: [Character], completion: @escaping @Sendable (Result<AuthResponse, Error>) -> Void) {
         let body: [String: Any] = [
-            "username": username,
+            // The server reads `name`; it ignored the `username` key this client used to send.
+            "name": username,
             "email": email,
             "password": String(password)
         ]
@@ -104,6 +105,30 @@ public final class AuthService: @unchecked Sendable {
     /// Returns the active session authentication token if logged in.
     public func getSessionToken() -> String? {
         return UserDefaults.standard.string(forKey: sessionKey)
+    }
+    
+    /// The account the stored session belongs to. The users table keeps every
+    /// account that has signed in on this Mac, so its first row is not necessarily
+    /// the active one; the session token names it.
+    public func activeUserId() -> String? {
+        return getSessionToken().flatMap(AuthService.userId(fromToken:))
+    }
+    
+    /// Reads the `userId` claim from a session token. The signature is not
+    /// checked here: the server verifies it on every request.
+    public static func userId(fromToken token: String) -> String? {
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var base64 = String(parts[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while base64.count % 4 != 0 { base64 += "=" }
+        guard let data = Data(base64Encoded: base64),
+              let claims = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let userId = claims["userId"] as? String else {
+            return nil
+        }
+        return userId
     }
     
     /// Clears the authentication token and resets session settings.

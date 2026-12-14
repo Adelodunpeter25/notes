@@ -41,7 +41,8 @@ public final class SyncService: @unchecked Sendable {
         //    Every op carries the full row, so only the newest op per entity
         //    matters. Collapse the rest (they are dropped locally) so a long
         //    offline backlog becomes a handful of ops instead of thousands.
-        let pendingOps = storage.listPendingSyncOps()
+        _ = storage.adoptOrphanedSyncOps(userId: userId)
+        let pendingOps = storage.listPendingSyncOps(userId: userId)
         var latest: [String: DBSyncOp] = [:]
         var order: [String] = []
         var superseded: [String] = []
@@ -164,7 +165,7 @@ public final class SyncService: @unchecked Sendable {
                       let uid = n["userId"] as? String else { continue }
                 let title = n["title"] as? String ?? ""
                 let content = n["content"] as? String ?? ""
-                let isPinned = (n["isPinned"] as? Bool) ?? ((n["isPinned"] as? Int) != 0)
+                let isPinned = (n["isPinned"] as? Bool) ?? false
                 let folderId = n["folderId"] as? String
                 
                 let createdAt = (n["createdAt"] as? String).flatMap { TimeUtils.dateFromString($0) } ?? Date()

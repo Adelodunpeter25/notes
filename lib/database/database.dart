@@ -56,6 +56,9 @@ class Notes extends Table {
 ///   updatedAt  — ISO timestamp, used by the server for conflict resolution
 class SyncOps extends Table {
   TextColumn get id => text()();             // client UUID
+  // Owner of the queued change. Ops are pushed only with the token of the
+  // same user, so a second account on this device never sends another's edits.
+  TextColumn get userId => text().withDefault(const Constant(''))();
   TextColumn get opType => text()();         // upsert | delete
   TextColumn get entityType => text()();     // note | folder
   TextColumn get entityId => text()();
@@ -96,7 +99,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration {
@@ -121,6 +124,15 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 5) {
           await m.createTable(reminders);
+        }
+        if (from < 6) {
+          await m.addColumn(syncOps, syncOps.userId);
+          // Ops queued before this version have no owner. The previous code
+          // pushed them with whichever token was stored, which is the account
+          // that is signed in after upgrading, so give them that owner.
+          await customStatement(
+            "UPDATE sync_ops SET user_id = (SELECT id FROM users LIMIT 1) WHERE user_id = ''",
+          );
         }
       },
       onCreate: (m) async {

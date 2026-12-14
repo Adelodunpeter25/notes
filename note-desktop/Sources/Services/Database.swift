@@ -46,6 +46,38 @@ public final class Database {
         for sql in Schema.allCreations {
             _ = execute(sql: sql)
         }
+        addMissingColumns()
+        migrateSearchIndex()
+    }
+    
+    /// Schema version of the search index. Version 2 indexes plain note text
+    /// instead of the raw editor JSON.
+    private static let searchIndexVersion = 2
+    
+    /// `CREATE TRIGGER IF NOT EXISTS` keeps the old triggers, so they are dropped
+    /// first. The index is then rebuilt from the notes themselves.
+    func migrateSearchIndexForTest() { migrateSearchIndex() }
+    
+    private func migrateSearchIndex() {
+        let version = query(sql: "PRAGMA user_version;").first?["user_version"] as? Int ?? 0
+        guard version < Database.searchIndexVersion else { return }
+        _ = execute(sql: "DROP TRIGGER IF EXISTS notes_ai;")
+        _ = execute(sql: "DROP TRIGGER IF EXISTS notes_au;")
+        _ = execute(sql: Schema.createNotesFtsInsertTrigger)
+        _ = execute(sql: Schema.createNotesFtsUpdateTrigger)
+        for sql in Schema.rebuildNotesFts {
+            _ = execute(sql: sql)
+        }
+        _ = execute(sql: "PRAGMA user_version = \(Database.searchIndexVersion);")
+    }
+    
+    /// `CREATE TABLE IF NOT EXISTS` does not add columns to a table that already
+    /// exists, so databases from earlier versions are altered here.
+    func addMissingColumns() {
+        let syncOpColumns = query(sql: "PRAGMA table_info(sync_ops);").compactMap { $0["name"] as? String }
+        if !syncOpColumns.contains("userId") {
+            _ = execute(sql: "ALTER TABLE sync_ops ADD COLUMN userId TEXT NOT NULL DEFAULT '';")
+        }
     }
     
     /// Executes write statements (INSERT, UPDATE, DELETE).

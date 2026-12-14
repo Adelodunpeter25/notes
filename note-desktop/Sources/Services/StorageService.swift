@@ -60,7 +60,15 @@ public final class StorageService {
     // MARK: - Notes
     
     public func insertNote(_ note: DBNote) -> Bool {
-        let sql = "INSERT OR REPLACE INTO notes (id, title, content, createdAt, updatedAt, isPinned, folderId, userId, deletedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
+        // An upsert rather than INSERT OR REPLACE: REPLACE re-fires the insert trigger
+        // and adds a duplicate search-index row on every pull.
+        let sql = """
+        INSERT INTO notes (id, title, content, createdAt, updatedAt, isPinned, folderId, userId, deletedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title, content = excluded.content, createdAt = excluded.createdAt,
+            updatedAt = excluded.updatedAt, isPinned = excluded.isPinned, folderId = excluded.folderId,
+            userId = excluded.userId, deletedAt = excluded.deletedAt;
+        """
         return db.execute(sql: sql, params: [
             note.id.lowercased(),
             note.title,
@@ -132,20 +140,22 @@ public final class StorageService {
     // MARK: - Sync Operations
     
     public func insertSyncOp(_ op: DBSyncOp) -> Bool {
-        let sql = "INSERT OR REPLACE INTO sync_ops (id, opType, entityType, entityId, payload, updatedAt) VALUES (?, ?, ?, ?, ?, ?);"
+        let sql = "INSERT OR REPLACE INTO sync_ops (id, opType, entityType, entityId, payload, updatedAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?);"
         return db.execute(sql: sql, params: [
             op.id,
             op.opType,
             op.entityType,
             op.entityId,
             op.payload,
-            TimeUtils.stringFromDate(op.updatedAt)
+            TimeUtils.stringFromDate(op.updatedAt),
+            op.userId
         ])
     }
     
-    public func listPendingSyncOps() -> [DBSyncOp] {
-        let sql = "SELECT * FROM sync_ops ORDER BY updatedAt ASC;"
-        let results = db.query(sql: sql)
+    /// Pending ops of one account, oldest first.
+    public func listPendingSyncOps(userId: String) -> [DBSyncOp] {
+        let sql = "SELECT * FROM sync_ops WHERE userId = ? ORDER BY updatedAt ASC, rowid ASC;"
+        let results = db.query(sql: sql, params: [userId])
         return results.map { row in
             DBSyncOp(
                 id: row["id"] as? String ?? "",
@@ -153,9 +163,15 @@ public final class StorageService {
                 entityType: row["entityType"] as? String ?? "",
                 entityId: row["entityId"] as? String ?? "",
                 payload: row["payload"] as? String ?? "",
-                updatedAt: (row["updatedAt"] as? String).flatMap { TimeUtils.dateFromString($0) } ?? Date()
+                updatedAt: (row["updatedAt"] as? String).flatMap { TimeUtils.dateFromString($0) } ?? Date(),
+                userId: row["userId"] as? String ?? ""
             )
         }
+    }
+    
+    /// Gives ops queued before ownership was recorded to [userId].
+    public func adoptOrphanedSyncOps(userId: String) -> Bool {
+        return db.execute(sql: "UPDATE sync_ops SET userId = ? WHERE userId = '';", params: [userId])
     }
     
     public func deleteSyncOps(ids: [String]) -> Bool {
@@ -165,9 +181,9 @@ public final class StorageService {
         return db.execute(sql: sql, params: ids)
     }
     
-    public func countPendingSyncOps() -> Int {
-        let sql = "SELECT COUNT(*) as count FROM sync_ops;"
-        let results = db.query(sql: sql)
+    public func countPendingSyncOps(userId: String) -> Int {
+        let sql = "SELECT COUNT(*) as count FROM sync_ops WHERE userId = ?;"
+        let results = db.query(sql: sql, params: [userId])
         return results.first?["count"] as? Int ?? 0
     }
     

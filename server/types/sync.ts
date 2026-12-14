@@ -27,4 +27,5 @@ export type SyncResponse = {
   folders: unknown[];
   deleted: SyncTombstone[];
   processedOpIds: string[];
+  errors?: { opId: string; error: string }[];
 };

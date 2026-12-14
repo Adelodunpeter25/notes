@@ -118,7 +118,7 @@ class _AppLayoutState extends State<AppLayout> {
       // each sync we reconcile against the synced note state: reminders whose
       // notes were deleted (here or on another device) are dropped and their
       // pending notifications cancelled.
-      await services.reminderService.rescheduleAll();
+      await services.reminderService.rescheduleAll(userId: _currentUser!.id);
     } on SessionExpiredException {
       // Token is no longer valid: sign out and return to the login screen.
       // Local notes and queued changes are kept and sync after the next login.

@@ -8,6 +8,13 @@
       "when": 1793179462344,
       "tag": "0000_init_turso",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797268927118,
+      "tag": "0001_sync_change_clock",
+      "breakpoints": true
     }
   ]
 }

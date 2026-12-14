@@ -8,4 +8,8 @@ export const folders = sqliteTable('folders', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()).notNull(),
   deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
-}, (t) => [index('folders_user_updated_idx').on(t.userId, t.updatedAt)]);
+  changedAt: integer('changed_at', { mode: 'timestamp_ms' }).$defaultFn(() => new Date()).notNull(),
+}, (t) => [
+  index('folders_user_updated_idx').on(t.userId, t.updatedAt),
+  index('folders_user_changed_idx').on(t.userId, t.changedAt),
+]);
