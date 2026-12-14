@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var mainSplitVC: MainSplitViewController?
     private var activeUserId: String?
+    private var quickNotes: QuickNotesController?
     
     private let database = Database(dbName: "note_app_db.sqlite")
     private lazy var storageService = StorageService(database: database)
@@ -90,6 +91,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // built after it exists and replaced whenever the main content is recreated.
         window.toolbar = makeToolbar()
         
+        // Menu bar quick notes share this session's services and account.
+        quickNotes?.tearDown()
+        quickNotes = QuickNotesController(storage: storageService, noteService: noteService, userId: userId) { [weak self] in
+            self?.syncFromQuickNotes()
+        }
+        
         // Initial sync on launch (with toolbar sync button animation)
         animateSyncButton()
         syncService.syncData(userId: userId) { [weak self] result in
@@ -145,6 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     
     private func handleLogout() {
+        quickNotes?.tearDown()
+        quickNotes = nil
         authService.logout()
         self.mainSplitVC = nil
         self.activeUserId = nil
@@ -192,6 +201,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func stopSyncButtonAnimation() {
         setSyncItemEnabled(true)
         isSyncing = false
+    }
+    
+    /// Runs after the quick-notes panel closes with edits, so they reach the server
+    /// without a trip to the main window.
+    private func syncFromQuickNotes() {
+        guard !isSyncing, let userId = activeUserId else { return }
+        animateSyncButton()
+        syncService.syncData(userId: userId) { [weak self] result in
+            Task { @MainActor in
+                self?.stopSyncButtonAnimation()
+                if case .success = result {
+                    self?.mainSplitVC?.refreshAllData()
+                } else if case .failure(let error) = result {
+                    self?.handleSyncFailure(error, alertForOtherErrors: false)
+                }
+            }
+        }
     }
     
     @objc private func handleSyncToolbarAction() {

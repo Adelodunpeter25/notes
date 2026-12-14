@@ -344,6 +344,11 @@ public final class Editor: NSViewController, NSTextViewDelegate {
     
     // MARK: - Note Loading & Rich Text Formatting
     
+    /// Puts the keyboard focus in the text view (used when a panel opens).
+    public func focusText() {
+        textView.window?.makeFirstResponder(textView)
+    }
+    
     /// Loads a specific database note inside the editor view.
     public func loadNote(_ note: DBNote?) {
         isLoadingNote = true
