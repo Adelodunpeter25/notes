@@ -1,7 +1,8 @@
 name: Build
 
 # Builds the desktop (macOS) and mobile (Android) apps on every push to main.
-# Artifacts are attached to the workflow run; nothing is published as a release.
+# Each push also creates a tag and a GitHub Release, desktop-<sha> and
+# mobile-<sha>, with the built files attached.
 
 on:
   push:
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   macos:
@@ -99,3 +100,51 @@ jobs:
       - name: Remove signing material
         if: always()
         run: rm -f android/key.properties android/app/upload-keystore.jks
+
+  release-desktop:
+    name: Desktop release
+    needs: macos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: note-desktop-macos-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the desktop release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT="${GITHUB_SHA:0:7}"
+          TAG="desktop-${SHORT}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.dmg --clobber
+          else
+            gh release create "$TAG" dist/*.dmg --target "$GITHUB_SHA" \
+              --title "Desktop ${SHORT}" --notes "Desktop build for commit ${GITHUB_SHA}."
+          fi
+
+  release-mobile:
+    name: Mobile release
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: note-mobile-android
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the mobile release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT="${GITHUB_SHA:0:7}"
+          TAG="mobile-${SHORT}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
+          else
+            gh release create "$TAG" dist/*.apk --target "$GITHUB_SHA" \
+              --title "Mobile ${SHORT}" --notes "Android build for commit ${GITHUB_SHA}."
+          fi
